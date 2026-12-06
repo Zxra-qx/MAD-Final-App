@@ -21,7 +21,7 @@ export default function ScreenContainer({
             <View style={styles.container}>
                 {showBottomGlobe && (
                     <Image
-                        source={require("../assets/images/globe.png")}
+                        source={require("../../assets/images/Globe.png")}
                         style={styles.bottomGlobe}
                         resizeMode="cover"
                     />
