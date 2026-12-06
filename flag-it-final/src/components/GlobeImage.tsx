@@ -7,7 +7,7 @@ interface GlobeImageProps {
 export default function GlobeImage({ size = 250 }: GlobeImageProps) {
     return (
         <Image
-            source={require("../assets/images/globe.webp")}
+            source={require("../assets/images/globe.png")}
             style={[styles.image, { width: size, height: size }]}
             resizeMode="contain"
         />
