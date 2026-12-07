@@ -33,6 +33,7 @@ export default function PlayScreen() {
                     title="Flag Reveal"
                     onPress={() => {
                         resetGame();
+                        router.push("/flag-reveal");
                     }}
                 />
 
