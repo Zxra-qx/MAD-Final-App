@@ -18,10 +18,6 @@ export default function HomeScreen() {
 
         <View style={styles.buttonGroup}>
           <GameButton title="Play!" onPress={() => router.push("/play")} />
-          <GameButton
-            title="Settings"
-            onPress={() => router.push("/settings")}
-          />
         </View>
       </View>
     </ScreenContainer>
