@@ -1,5 +1,3 @@
-src/app/multiple-choice.tsx
- 
 import {
   ActivityIndicator,
   Image,
