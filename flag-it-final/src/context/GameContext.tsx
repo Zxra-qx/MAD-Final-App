@@ -1,14 +1,31 @@
-
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
+  useRef,
   useState,
-  ReactNode,
+  type ReactNode,
 } from "react";
+
+const HISTORY_KEY = "flag-it:flag-reveal-history";
 
 interface Answer {
   country: string;
   isCorrect: boolean;
+}
+
+export interface FlagRevealGuess {
+  typed: string;
+  confirmedCountry?: string;
+  correct: boolean;
+}
+
+interface FlagRevealRound {
+  country: string;
+  won: boolean;
+  guesses: FlagRevealGuess[];
 }
 
 interface GameContextType {
@@ -20,59 +37,87 @@ interface GameContextType {
   addCorrectAnswer: (country: string) => void;
   addIncorrectAnswer: (country: string) => void;
   resetGame: () => void;
+  flagRevealHistory: FlagRevealRound[];
+  saveFlagRevealRound: (round: FlagRevealRound) => void;
 }
 
-const GameContext = createContext<GameContextType | undefined>(
-  undefined
-);
+const GameContext = createContext<GameContextType | undefined>(undefined);
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const [answers, setAnswers] = useState<Answer[]>([]);
+  const [flagRevealHistory, setFlagRevealHistory] = useState<FlagRevealRound[]>([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const pendingWrite = useRef(Promise.resolve());
 
-  // Record a correct answer
-  const addCorrectAnswer = (country: string) => {
-    setAnswers((previous) => [
-      ...previous,
-      { country, isCorrect: true },
-    ]);
-  };
+  useEffect(() => {
+    let active = true;
 
-  // Record an incorrect answer
-  const addIncorrectAnswer = (country: string) => {
-    setAnswers((previous) => [
-      ...previous,
-      { country, isCorrect: false },
-    ]);
-  };
+    async function loadHistory() {
+      try {
+        const stored = await AsyncStorage.getItem(HISTORY_KEY);
+        const saved: FlagRevealRound[] = stored ? JSON.parse(stored) : [];
 
-  // Calculate scores
-  const correctAnswers = answers.filter(
-    (answer) => answer.isCorrect
-  ).length;
+        if (!active) return;
 
-  const incorrectAnswers = answers.filter(
-    (answer) => !answer.isCorrect
-  ).length;
+        if (Array.isArray(saved)) {
+          setFlagRevealHistory((current) => [...current, ...saved]);
+        }
 
-  const totalQuestions = answers.length;
-  const score = correctAnswers;
+        setHistoryLoaded(true);
+      } catch (error) {
+        console.warn("Couldn’t read Flag Reveal history.", error);
+      }
+    }
 
-  // Reset the game
-  const resetGame = () => {
+    void loadHistory();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!historyLoaded) return;
+
+    const snapshot = JSON.stringify(flagRevealHistory);
+    pendingWrite.current = pendingWrite.current
+      .then(() => AsyncStorage.setItem(HISTORY_KEY, snapshot))
+      .catch((error) => {
+        console.warn("Couldn’t save Flag Reveal history.", error);
+      });
+  }, [flagRevealHistory, historyLoaded]);
+
+  const addCorrectAnswer = useCallback((country: string) => {
+    setAnswers((previous) => [...previous, { country, isCorrect: true }]);
+  }, []);
+
+  const addIncorrectAnswer = useCallback((country: string) => {
+    setAnswers((previous) => [...previous, { country, isCorrect: false }]);
+  }, []);
+
+  const resetGame = useCallback(() => {
     setAnswers([]);
-  };
+  }, []);
+
+  const saveFlagRevealRound = useCallback((round: FlagRevealRound) => {
+    setFlagRevealHistory((previous) => [round, ...previous]);
+  }, []);
+
+  const correctAnswers = answers.filter((answer) => answer.isCorrect).length;
 
   return (
     <GameContext.Provider
       value={{
         correctAnswers,
-        incorrectAnswers,
-        totalQuestions,
-        score,
+        incorrectAnswers: answers.length - correctAnswers,
+        totalQuestions: answers.length,
+        score: correctAnswers,
         answers,
         addCorrectAnswer,
         addIncorrectAnswer,
         resetGame,
+        flagRevealHistory,
+        saveFlagRevealRound,
       }}
     >
       {children}
