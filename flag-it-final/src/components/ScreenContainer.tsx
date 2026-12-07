@@ -51,9 +51,11 @@ const styles = StyleSheet.create({
     },
     globeContainer: {
         position: "absolute",
-        bottom: -210,
+        top: 0,
+        bottom: 0,
         left: 0,
         right: 0,
+        justifyContent: "center",
         alignItems: "center",
     },
     bottomGlobe: {
