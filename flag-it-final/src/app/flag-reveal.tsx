@@ -14,12 +14,16 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import BackButton from "../components/BackButton";
 import GameButton from "../components/GameButton";
 import SubmitButton from "../components/SubmitButton";
-import { useGame } from "../context/GameContext";
+import { useGame, type FlagRevealGuess } from "../context/GameContext";
 import { filterCountriesByContinent, getCountries } from "../services/countryApi";
 import type { Country } from "../types/country";
 
 const MAX_GUESSES = 5;
 const TILE_COUNT = 6;
+const TILE_ROWS = [
+  [3, 0, 4],
+  [1, 5, 2],
+];
 
 const EASY_COUNTRY_CODES = new Set([
   "CA", "US", "MX", "JM", "CU",
@@ -29,11 +33,6 @@ const EASY_COUNTRY_CODES = new Set([
   "EG", "ZA", "KE", "NG", "MA", "GH",
   "AU", "NZ", "FJ",
 ]);
-
-const TILE_ROWS = [
-  [3, 0, 4],
-  [1, 5, 2],
-];
 
 const COLORS = {
   background: "#AED8FA",
@@ -48,11 +47,6 @@ const COLORS = {
   errorBackground: "#FEE2E2",
   errorBorder: "#F87171",
   errorText: "#991B1B",
-};
-
-type Attempt = {
-  correct: boolean;
-  corrected: boolean;
 };
 
 function normalizeName(name: string): string {
@@ -122,7 +116,11 @@ function suggestCountry(guess: string, countries: Country[]): Country | undefine
       closest = country;
       closestDistance = distance;
       tied = false;
-    } else if (closest && distance === closestDistance && closest.code !== country.code) {
+    } else if (
+      closest &&
+      distance === closestDistance &&
+      closest.code !== country.code
+    ) {
       tied = true;
     }
   }
@@ -168,7 +166,12 @@ function FlagRevealRound({
   restart: () => void;
 }) {
   const router = useRouter();
-  const { resetGame, addCorrectAnswer, addIncorrectAnswer } = useGame();
+  const {
+    resetGame,
+    addCorrectAnswer,
+    addIncorrectAnswer,
+    saveFlagRevealRound,
+  } = useGame();
   const resultsOpened = useRef(false);
 
   const [roundData, setRoundData] = useState<{
@@ -181,7 +184,7 @@ function FlagRevealRound({
   const [flagRatio, setFlagRatio] = useState(2);
   const [input, setInput] = useState("");
   const [inputFocused, setInputFocused] = useState(false);
-  const [attempts, setAttempts] = useState<Attempt[]>([]);
+  const [attempts, setAttempts] = useState<FlagRevealGuess[]>([]);
   const [suggestion, setSuggestion] = useState<Country>();
 
   useEffect(() => {
@@ -228,9 +231,16 @@ function FlagRevealRound({
     if (!finished || !target || resultsOpened.current) return;
 
     const timer = setTimeout(() => {
+      if (resultsOpened.current) return;
       resultsOpened.current = true;
-      resetGame();
 
+      saveFlagRevealRound({
+        country: target.name,
+        won,
+        guesses: attempts,
+      });
+
+      resetGame();
       if (won) {
         addCorrectAnswer(target.name);
       } else {
@@ -251,14 +261,22 @@ function FlagRevealRound({
     finished,
     target,
     won,
+    attempts,
     continent,
     router,
     resetGame,
     addCorrectAnswer,
     addIncorrectAnswer,
+    saveFlagRevealRound,
   ]);
 
-  function recordAttempt(attempt: Attempt) {
+  function recordAttempt(correct: boolean, confirmedCountry?: string) {
+    const guess: FlagRevealGuess = {
+      typed: input.trim(),
+      confirmedCountry,
+      correct,
+    };
+
     setAttempts((previous) => {
       if (
         previous.length >= MAX_GUESSES ||
@@ -267,7 +285,7 @@ function FlagRevealRound({
         return previous;
       }
 
-      return [...previous, attempt];
+      return [...previous, guess];
     });
 
     setInput("");
@@ -284,12 +302,12 @@ function FlagRevealRound({
     const { target, countries } = roundData;
 
     if (countryNames(target).includes(guess)) {
-      recordAttempt({ correct: true, corrected: false });
+      recordAttempt(true);
       return;
     }
 
     if (countries.some((country) => countryNames(country).includes(guess))) {
-      recordAttempt({ correct: false, corrected: false });
+      recordAttempt(false);
       return;
     }
 
@@ -325,7 +343,7 @@ function FlagRevealRound({
   }
 
   const resultText = won
-    ? lastAttempt?.corrected
+    ? lastAttempt?.confirmedCountry
       ? `Correct! Your confirmed guess was ${target.name}.`
       : `Correct! The flag is ${target.name}.`
     : `Incorrect. Out of guesses! The flag is ${target.name}.`;
@@ -434,10 +452,7 @@ function FlagRevealRound({
                 <GameButton
                   title={`Yes, use ${suggestion.name}`}
                   onPress={() =>
-                    recordAttempt({
-                      correct: suggestion.code === target.code,
-                      corrected: true,
-                    })
+                    recordAttempt(suggestion.code === target.code, suggestion.name)
                   }
                   style={styles.button}
                 />
@@ -467,10 +482,7 @@ function FlagRevealRound({
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
+  screen: { flex: 1, backgroundColor: COLORS.background },
   content: {
     alignSelf: "center",
     width: "100%",
@@ -512,26 +524,12 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.flagCover,
     overflow: "hidden",
   },
-  flagArea: {
-    width: "100%",
-  },
-  flagImage: {
-    width: "100%",
-    height: "100%",
-  },
-  flagLoader: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  tileGrid: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  tileRow: {
-    flex: 1,
-    flexDirection: "row",
-  },
-  tile: {
-    flex: 1,
-  },
+  flagArea: { width: "100%" },
+  flagImage: { width: "100%", height: "100%" },
+  flagLoader: { ...StyleSheet.absoluteFillObject },
+  tileGrid: { ...StyleSheet.absoluteFillObject },
+  tileRow: { flex: 1, flexDirection: "row" },
+  tile: { flex: 1 },
   coveredTile: {
     backgroundColor: COLORS.flagCover,
     borderWidth: 1,
@@ -553,19 +551,14 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "800",
   },
-  guessDots: {
-    flexDirection: "row",
-    gap: 6,
-  },
+  guessDots: { flexDirection: "row", gap: 6 },
   guessDot: {
     width: 13,
     height: 13,
     borderRadius: 999,
     backgroundColor: COLORS.blue,
   },
-  usedDot: {
-    backgroundColor: COLORS.usedDot,
-  },
+  usedDot: { backgroundColor: COLORS.usedDot },
   answerPanel: {
     marginTop: 20,
     paddingHorizontal: 22,
@@ -628,8 +621,5 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     textAlign: "center",
   },
-  loading: {
-    marginTop: 30,
-    gap: 12,
-  },
+  loading: { marginTop: 30, gap: 12 },
 });
