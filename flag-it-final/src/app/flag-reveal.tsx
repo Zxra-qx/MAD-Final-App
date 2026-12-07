@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   ActivityIndicator,
   Image,
@@ -14,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import BackButton from "../components/BackButton";
 import GameButton from "../components/GameButton";
 import SubmitButton from "../components/SubmitButton";
+import { useGame } from "../context/GameContext";
 import { filterCountriesByContinent, getCountries } from "../services/countryApi";
 import type { Country } from "../types/country";
 
@@ -141,7 +142,9 @@ export default function FlagRevealScreen() {
       >
         <View style={styles.header}>
           <BackButton />
-          <Text accessibilityRole="header" style={styles.title}>Flag It!</Text>
+          <Text accessibilityRole="header" style={styles.title}>
+            Flag It!
+          </Text>
           <View style={styles.titlePill}>
             <Text style={styles.modeTitle}>Flag Reveal</Text>
           </View>
@@ -164,6 +167,10 @@ function FlagRevealRound({
   continent?: string;
   restart: () => void;
 }) {
+  const router = useRouter();
+  const { resetGame, addCorrectAnswer, addIncorrectAnswer } = useGame();
+  const resultsOpened = useRef(false);
+
   const [roundData, setRoundData] = useState<{
     target: Country;
     countries: Country[];
@@ -217,6 +224,40 @@ function FlagRevealRound({
   const finished = won || guessesLeft === 0;
   const visibleTiles = finished ? TILE_COUNT : attempts.length;
 
+  useEffect(() => {
+    if (!finished || !target || resultsOpened.current) return;
+
+    const timer = setTimeout(() => {
+      resultsOpened.current = true;
+      resetGame();
+
+      if (won) {
+        addCorrectAnswer(target.name);
+      } else {
+        addIncorrectAnswer(target.name);
+      }
+
+      router.replace({
+        pathname: "/results",
+        params: {
+          mode: "flag-reveal",
+          ...(continent ? { continent } : {}),
+        },
+      });
+    }, 1200);
+
+    return () => clearTimeout(timer);
+  }, [
+    finished,
+    target,
+    won,
+    continent,
+    router,
+    resetGame,
+    addCorrectAnswer,
+    addIncorrectAnswer,
+  ]);
+
   function recordAttempt(attempt: Attempt) {
     setAttempts((previous) => {
       if (
@@ -266,7 +307,9 @@ function FlagRevealRound({
   if (loadError) {
     return (
       <View style={styles.answerPanel}>
-        <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text>
+        <Text accessibilityRole="alert" style={styles.errorText}>
+          {loadError}
+        </Text>
         <GameButton title="TRY AGAIN" onPress={restart} style={styles.button} />
       </View>
     );
@@ -305,9 +348,11 @@ function FlagRevealRound({
             resizeMode="contain"
             onLoad={({ nativeEvent }) => {
               const source = nativeEvent.source;
-              if (source?.width > 0 && source?.height > 0) {
+
+              if (source && source.width > 0 && source.height > 0) {
                 setFlagRatio(source.width / source.height);
               }
+
               setImageReady(true);
             }}
             onError={() => setLoadError("Couldn’t load the flag image.")}
@@ -354,15 +399,12 @@ function FlagRevealRound({
 
       <View style={styles.answerPanel}>
         {finished ? (
-          <>
-            <Text
-              accessibilityLiveRegion="polite"
-              style={won ? styles.resultText : styles.errorText}
-            >
-              {resultText}
-            </Text>
-            <GameButton title="PLAY AGAIN" onPress={restart} style={styles.button} />
-          </>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={won ? styles.resultText : styles.errorText}
+          >
+            {resultText}
+          </Text>
         ) : (
           <>
             <TextInput
@@ -477,19 +519,11 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
-    flagLoader: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
+  flagLoader: {
+    ...StyleSheet.absoluteFillObject,
   },
-    tileGrid: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
+  tileGrid: {
+    ...StyleSheet.absoluteFillObject,
   },
   tileRow: {
     flex: 1,
