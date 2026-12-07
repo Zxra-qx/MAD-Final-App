@@ -526,8 +526,8 @@ const styles = StyleSheet.create({
   },
   flagArea: { width: "100%" },
   flagImage: { width: "100%", height: "100%" },
-  flagLoader: { ...StyleSheet.absoluteFillObject },
-  tileGrid: { ...StyleSheet.absoluteFillObject },
+  flagLoader: { ...StyleSheet.absoluteFill },
+  tileGrid: { ...StyleSheet.absoluteFill },
   tileRow: { flex: 1, flexDirection: "row" },
   tile: { flex: 1 },
   coveredTile: {
