@@ -7,31 +7,34 @@ import GlobeImage from "../components/GlobeImage";
 import GameButton from "../components/GameButton";
 
 export default function HomeScreen() {
-  const router = useRouter();
+    const router = useRouter();
 
-  return (
-    <ScreenContainer>
-      <View style={styles.content}>
-        <AppHeader title="Flag It!" />
+    return (
+        <ScreenContainer>
+            <View style={styles.content}>
+                <AppHeader title="Flag It!" />
 
-        <GlobeImage size={250} />
+                <GlobeImage size={250} />
 
-        <View style={styles.buttonGroup}>
-          <GameButton title="Play!" onPress={() => router.push("/play")} />
-        </View>
-      </View>
-    </ScreenContainer>
-  );
+                <View style={styles.buttonGroup}>
+                    <GameButton
+                        title="Play!"
+                        onPress={() => router.push("/play")}
+                    />
+                </View>
+            </View>
+        </ScreenContainer>
+    );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    flex: 1,
-    justifyContent: "center",
-    paddingBottom: 40,
-  },
-  buttonGroup: {
-    marginTop: 10,
-    alignItems: "center",
-  },
+    content: {
+        flex: 1,
+        justifyContent: "center",
+        paddingBottom: 40,
+    },
+    buttonGroup: {
+        marginTop: 10,
+        alignItems: "center",
+    },
 });
